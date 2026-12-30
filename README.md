@@ -483,15 +483,50 @@ locally, starting from a Mac that has never run nix-darwin:
 - **The importer needs a locked flake** (gen/flakes.json); a local checkout must be added as a `path:` / `git+file:` input first.
 - Built on `alchemy@2.0.0-beta.88`; provider APIs may change.
 
-## To research
+## Research: Clan
 
-Not started. Ideas to look into before deciding whether to build them.
+[Clan](https://clan.lol) ([docs](https://docs.clan.lol/), [code](https://git.clan.lol/clan/clan-core), MIT)
+manages a fleet of NixOS machines and Macs from one flake. Compared at
+`clan-core` `3938c268` (2026-12-29). No adapter is built yet.
 
-- **[Clan](https://clan.lol)** ([docs](https://docs.clan.lol/), [code](https://git.clan.lol/clan/clan-core)):
-  a peer-to-peer framework for managing NixOS machines from one source of truth.
-  It advertises secret generation and provisioning, service setup, backups,
-  a mesh VPN, installation images and deploys over SSH.
-  - What would it bring to alchemix, and where does it overlap with
-    `Nix.Machine` (deploys, secrets)?
-  - Probably an adapter: can a Clan machine be adopted or deployed as a
-    `Nix.Machine`, and can its services and secrets be used from the stack?
+| | Clan | alchemix |
+|---|---|---|
+| Describes | An inventory: machines, tags, and services with roles (`client` / `server`) | A typed TypeScript graph with outputs between resources |
+| Secrets | Generators with dependencies, prompts and rotation; encrypted in the repo; decrypted to RAM | Alchemy values written to root-only files on disk |
+| Ready-made services | About 30: VPNs, backups, monitoring, sshd, users… | 2 |
+| New machine | Installs over SSH (nixos-anywhere), disk templates | Existing machines only |
+| Reaching a machine | Tries several routes: direct, VPN, iroh, Tor | One SSH address |
+| Plan, drift, destroy | No equivalent found | Yes |
+| Copied systems | `--no-check-sigs`; host key asked on first use | Signed closures, pinned host key |
+| Homes | Through home-manager's NixOS module | Also deployed on their own, as the user |
+
+**Tested by evaluation only (nothing built or deployed):**
+
+- A Clan machine passed to `adopt` gives the same derivation as Clan's own
+  flake. Extra `config` on top evaluates too.
+- The same inventory written as plain TypeScript data (JSON into
+  `clan-core.lib.clan`) also gives the same derivation.
+- With Clan's `custom` secret store, secret paths can point into
+  `/var/lib/alchemix/secrets`, and the generator graph reads out as JSON.
+- Public vars (such as SSH public keys) are read during evaluation from
+  `vars/` in the Clan directory, so they must exist before `plan`.
+  The `sshd` service fails to evaluate without them.
+
+**Gaps this showed in alchemix** (from reading the code, not reproduced):
+
+- A rotated secret is written, but the system is unchanged, so nothing
+  restarts the service using it. Clan has `restartUnits` (sops only).
+- If a unit fails during a switch, `/run/current-system` already points to the
+  new system. The next deploy says "unchanged" and succeeds.
+- Activation runs directly in the SSH session. Clan uses `systemd-run`, so it
+  survives a dropped connection, and registers the boot entry first.
+
+**Next steps, in order:**
+
+1. Fix the three gaps, each with a VM test.
+2. Prototype `Clan.Inventory`: typed inventory in, one `Nix.Machine` per
+   machine out. Alchemy keeps plan, drift, signing and deploys.
+3. Decide who owns Clan's vars. Simplest first: `clan vars generate` before
+   the plan, and upload its secrets on deploy. Later: generators as Alchemy
+   resources.
+4. Then look at installs, and at roles and tags for our own services.
