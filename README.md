@@ -482,3 +482,16 @@ locally, starting from a Mac that has never run nix-darwin:
 - **Non-Nix files stay in the original repo.** Assets and package sources (`src = ./.`) are read from the flake's locked source, not copied here; the `.nix` around them is TypeScript and editable.
 - **The importer needs a locked flake** (gen/flakes.json); a local checkout must be added as a `path:` / `git+file:` input first.
 - Built on `alchemy@2.0.0-beta.88`; provider APIs may change.
+
+## To research
+
+Not started. Ideas to look into before deciding whether to build them.
+
+- **[Clan](https://clan.lol)** ([docs](https://docs.clan.lol/), [code](https://git.clan.lol/clan/clan-core)):
+  a peer-to-peer framework for managing NixOS machines from one source of truth.
+  It advertises secret generation and provisioning, service setup, backups,
+  a mesh VPN, installation images and deploys over SSH.
+  - What would it bring to alchemix, and where does it overlap with
+    `Nix.Machine` (deploys, secrets)?
+  - Probably an adapter: can a Clan machine be adopted or deployed as a
+    `Nix.Machine`, and can its services and secrets be used from the stack?
