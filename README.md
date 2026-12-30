@@ -481,6 +481,10 @@ locally, starting from a Mac that has never run nix-darwin:
 - **Untyped parts remain:** `lib.*` and `pkgs` functions (`callPackage`, `writeShellApplication`…), `let` variables and anything outside a module's own arguments (`v.x`) are `any`; flake-parts' own options (`perSystem`, `flake.*`) aren't typed; reads of an option's sub-attributes past a leaf stay untyped.
 - **Non-Nix files stay in the original repo.** Assets and package sources (`src = ./.`) are read from the flake's locked source, not copied here; the `.nix` around them is TypeScript and editable.
 - **The importer needs a locked flake** (gen/flakes.json); a local checkout must be added as a `path:` / `git+file:` input first.
+- **Likely bugs, to fix** (found by reading the code, not reproduced; see [Research: Clan](#research-clan)):
+  - **Rotated secrets don't restart their service.** The new file is written, but the system is unchanged, so nothing is switched or restarted.
+  - **A failed switch can look fine on the next deploy.** If a unit fails to start, `/run/current-system` already points to the new system, so the next deploy says "unchanged" and succeeds.
+  - **A dropped SSH connection can interrupt activation**, which runs directly in the SSH session.
 - Built on `alchemy@2.0.0-beta.88`; provider APIs may change.
 
 ## Research: Clan
@@ -523,10 +527,11 @@ manages a fleet of NixOS machines and Macs from one flake. Compared at
 
 **Next steps, in order:**
 
-1. Fix the three gaps, each with a VM test.
+1. Fix the three gaps (also listed in [Not proven / limits](#not-proven--limits)), each with a VM test.
 2. Prototype `Clan.Inventory`: typed inventory in, one `Nix.Machine` per
    machine out. Alchemy keeps plan, drift, signing and deploys.
 3. Decide who owns Clan's vars. Simplest first: `clan vars generate` before
    the plan, and upload its secrets on deploy. Later: generators as Alchemy
    resources.
-4. Then look at installs, and at roles and tags for our own services.
+4. Then look at installs, fallback routes to a machine (VPN, iroh, Tor), and
+   roles and tags for our own services.
